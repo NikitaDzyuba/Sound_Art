@@ -57,105 +57,99 @@ document.querySelector('#app').innerHTML = `
 <section id="spacer"></section>
 `
 
-setupCounter(document.querySelector('#counter'))
+import './style.css'
+import { Application, Sprite, Assets, Graphics, BlurFilter, Text } from 'pixi.js'
 
-import { Application, Sprite, Assets, Graphics, BlurFilter, Text } from 'pixi.js';
+const base = import.meta.env.BASE_URL
 
-const app = new Application();
+document.querySelector('#app').innerHTML = ''
+
+const app = new Application()
 
 await app.init({
   resizeTo: window,
   background: '#000000',
-});
+})
 
-document.body.appendChild(app.canvas);
+document.body.appendChild(app.canvas)
 
-const texture = await Assets.load('/painting.jpg');
+const texture = await Assets.load(`${base}painting.jpg`)
 
 //
 // 1. ФОН
 //
-const bg = new Sprite(texture);
+const bg = new Sprite(texture)
 
-const scaleX = app.screen.width / texture.width;
-const scaleY = app.screen.height / texture.height;
-const bgScale = Math.max(scaleX, scaleY);
+const scaleX = app.screen.width / texture.width
+const scaleY = app.screen.height / texture.height
+const bgScale = Math.max(scaleX, scaleY)
 
-bg.scale.set(bgScale);
-bg.x = (app.screen.width - texture.width * bgScale) / 2;
-bg.y = (app.screen.height - texture.height * bgScale) / 2;
-bg.filters = [new BlurFilter({ strength: 20 })];
-bg.alpha = 0.6;
+bg.scale.set(bgScale)
+bg.x = (app.screen.width - texture.width * bgScale) / 2
+bg.y = (app.screen.height - texture.height * bgScale) / 2
+bg.filters = [new BlurFilter({ strength: 20 })]
+bg.alpha = 0.6
 
-app.stage.addChild(bg);
+app.stage.addChild(bg)
 
 //
 // 2. ОСНОВНАЯ КАРТИНА
 //
-const painting = new Sprite(texture);
+const painting = new Sprite(texture)
 
-const baseScale = Math.min(scaleX, scaleY);
-painting.scale.set(baseScale);
-painting.x = (app.screen.width - texture.width * baseScale) / 2;
-painting.y = (app.screen.height - texture.height * baseScale) / 2;
+const baseScale = Math.min(scaleX, scaleY)
+painting.scale.set(baseScale)
+painting.x = (app.screen.width - texture.width * baseScale) / 2
+painting.y = (app.screen.height - texture.height * baseScale) / 2
 
-app.stage.addChild(painting);
+app.stage.addChild(painting)
 
-const paintingWidth = texture.width * baseScale;
-const paintingHeight = texture.height * baseScale;
+const paintingWidth = texture.width * baseScale
+const paintingHeight = texture.height * baseScale
 
 //
-// 2.1 РАМКА (PNG)
+// 2.1 РАМКА
 //
-const frameTexture = await Assets.load('/frame.png');
-const frameSprite = new Sprite(frameTexture);
+const frameTexture = await Assets.load(`${base}frame.png`)
+const frameSprite = new Sprite(frameTexture)
 
-const framePadding = 40;
+const framePadding = 40
 
-frameSprite.x = painting.x - framePadding;
-frameSprite.y = painting.y - framePadding;
-frameSprite.width = paintingWidth + framePadding * 2;
-frameSprite.height = paintingHeight + framePadding * 2;
+frameSprite.x = painting.x - framePadding
+frameSprite.y = painting.y - framePadding
+frameSprite.width = paintingWidth + framePadding * 2
+frameSprite.height = paintingHeight + framePadding * 2
 
-app.stage.addChild(frameSprite);
+app.stage.addChild(frameSprite)
 
 //
 // 3. ЛУПА С ПЛАВНЫМ ЗУМОМ
 //
-const zoom = new Sprite(texture);
-zoom.scale.set(baseScale);
-zoom.x = painting.x;
-zoom.y = painting.y;
-zoom.visible = false;
+const zoom = new Sprite(texture)
+zoom.scale.set(baseScale)
+zoom.x = painting.x
+zoom.y = painting.y
+zoom.visible = false
 
-app.stage.addChild(zoom);
+app.stage.addChild(zoom)
 
-const mask = new Graphics();
-app.stage.addChild(mask);
-zoom.mask = mask;
+const mask = new Graphics()
+app.stage.addChild(mask)
+zoom.mask = mask
 
-const lens = new Graphics();
-app.stage.addChild(lens);
+const lens = new Graphics()
+app.stage.addChild(lens)
 
-const lensRadius = 60;
-const maxZoomMultiplier = 2.0;
-const zoomSpeed = 0.12;
+const lensRadius = 60
+const maxZoomMultiplier = 2.0
+const zoomSpeed = 0.12
 
-let mouseX = app.screen.width / 2;
-let mouseY = app.screen.height / 2;
+let mouseX = app.screen.width / 2
+let mouseY = app.screen.height / 2
 
-let isZoomActive = false;
-let currentZoomMultiplier = 1.0;
-let targetZoomMultiplier = 1.0;
-
-function drawLens() {
-  lens.clear();
-
-  if (!appStarted) return;
-
-  lens.circle(mouseX, mouseY, lensRadius);
-  lens.stroke({ width: 4, color: 0xffffff });
-}
+let isZoomActive = false
+let currentZoomMultiplier = 1.0
+let targetZoomMultiplier = 1.0
 
 //
 // 4. ТЕКСТ-ПОДСКАЗКА
@@ -166,113 +160,102 @@ const hint = new Text({
     fill: '#ffffff',
     fontSize: 28,
   },
-});
+})
 
-hint.anchor.set(0.5);
-hint.x = app.screen.width / 2;
-hint.y = app.screen.height / 2;
-app.stage.addChild(hint);
+hint.anchor.set(0.5)
+hint.x = app.screen.width / 2
+hint.y = app.screen.height / 2
+app.stage.addChild(hint)
 
-let hintFading = false;
-
-//
-// 4.1 ПОРЯДОК СЛОЁВ
-//
-app.stage.setChildIndex(bg, 0);
-app.stage.setChildIndex(painting, 1);
-app.stage.setChildIndex(frameSprite, 2);
-app.stage.setChildIndex(zoom, 3);
-app.stage.setChildIndex(mask, 4);
-app.stage.setChildIndex(lens, 5);
-app.stage.setChildIndex(hint, 6);
+let hintFading = false
 
 //
 // 5. WEB AUDIO API
 //
-let audioContext = null;
-let audioStarted = false;
-let appStarted = false;
+let audioContext = null
+let audioStarted = false
+let appStarted = false
 
 async function loadAudioBuffer(url) {
-  const response = await fetch(url);
+  const response = await fetch(url)
 
   if (!response.ok) {
-    throw new Error(`Не удалось загрузить аудио: ${url}`);
+    throw new Error(`Не удалось загрузить аудио: ${url}`)
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  return await audioContext.decodeAudioData(arrayBuffer);
+  const arrayBuffer = await response.arrayBuffer()
+  return await audioContext.decodeAudioData(arrayBuffer)
 }
 
 function createLoop(buffer) {
-  const source = audioContext.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
+  const source = audioContext.createBufferSource()
+  source.buffer = buffer
+  source.loop = true
 
-  const gainNode = audioContext.createGain();
-  gainNode.gain.value = 0;
+  const gainNode = audioContext.createGain()
+  gainNode.gain.value = 0
 
-  const panner = audioContext.createStereoPanner();
-  panner.pan.value = 0;
+  const panner = audioContext.createStereoPanner()
+  panner.pan.value = 0
 
-  source.connect(gainNode);
-  gainNode.connect(panner);
-  panner.connect(audioContext.destination);
+  source.connect(gainNode)
+  gainNode.connect(panner)
+  panner.connect(audioContext.destination)
 
-  source.start(0);
+  source.start(0)
 
   return {
     source,
     gainNode,
     panner,
-  };
+  }
 }
 
-let wind = null;
-let leaves = null;
-let church = null;
-let horse = null;
-let boy_cry = null;
-let chiken = null;
+let wind = null
+let leaves = null
+let church = null
+let horse = null
+let boyCry = null
+let chicken = null
 
 async function initAudio() {
-  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  audioContext = new (window.AudioContext || window.webkitAudioContext)()
 
   const [
     windBuffer,
     leavesBuffer,
     churchBuffer,
     horseBuffer,
-    boy_cryBuffer,
-    chikenBuffer,
+    boyCryBuffer,
+    chickenBuffer,
   ] = await Promise.all([
-    loadAudioBuffer('/sounds/wind.wav'),
-    loadAudioBuffer('/sounds/leaves.wav'),
-    loadAudioBuffer('/sounds/church.wav'),
-    loadAudioBuffer('/sounds/horse.wav'),
-    loadAudioBuffer('/sounds/boy_cry.wav'),
-    loadAudioBuffer('/sounds/chiken.wav'),
-  ]);
+    loadAudioBuffer(`${base}sounds/wind.wav`),
+    loadAudioBuffer(`${base}sounds/leaves.wav`),
+    loadAudioBuffer(`${base}sounds/church.wav`),
+    loadAudioBuffer(`${base}sounds/horse.wav`),
+    loadAudioBuffer(`${base}sounds/boy_cry.wav`),
+    loadAudioBuffer(`${base}sounds/chiken.wav`),
+  ])
 
-  wind = createLoop(windBuffer);
-  leaves = createLoop(leavesBuffer);
-  church = createLoop(churchBuffer);
-  horse = createLoop(horseBuffer);
-  boy_cry = createLoop(boy_cryBuffer);
-  chiken = createLoop(chikenBuffer);
+  wind = createLoop(windBuffer)
+  leaves = createLoop(leavesBuffer)
+  church = createLoop(churchBuffer)
+  horse = createLoop(horseBuffer)
+  boyCry = createLoop(boyCryBuffer)
+  chicken = createLoop(chickenBuffer)
 }
 
 //
 // 6. УТИЛИТЫ
 //
 function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+  return Math.max(min, Math.min(max, value))
 }
 
 function distanceToRect(px, py, rect) {
-  const dx = Math.max(rect.x - px, 0, px - (rect.x + rect.width));
-  const dy = Math.max(rect.y - py, 0, py - (rect.y + rect.height));
-  return Math.sqrt(dx * dx + dy * dy);
+  const dx = Math.max(rect.x - px, 0, px - (rect.x + rect.width))
+  const dy = Math.max(rect.y - py, 0, py - (rect.y + rect.height))
+  return Math.sqrt(dx * dx + dy * dy)
 }
 
 //
@@ -281,19 +264,19 @@ function distanceToRect(px, py, rect) {
 const zoneTemplates = [
   {
     name: 'sky',
-    relX: 0.00,
-    relY: 0.00,
-    relWidth: 1.00,
-    relHeight: 0.40,
+    relX: 0.0,
+    relY: 0.0,
+    relWidth: 1.0,
+    relHeight: 0.4,
     audioName: 'wind',
     baseVolume: 0.45,
     pan: 0.0,
   },
   {
     name: 'leaves',
-    relX: 0.00,
-    relY: 0.40,
-    relWidth: 0.30,
+    relX: 0.0,
+    relY: 0.4,
+    relWidth: 0.3,
     relHeight: 0.35,
     audioName: 'leaves',
     baseVolume: 0.4,
@@ -302,19 +285,19 @@ const zoneTemplates = [
   {
     name: 'church',
     relX: 0.45,
-    relY: 0.20,
+    relY: 0.2,
     relWidth: 0.35,
-    relHeight: 0.30,
+    relHeight: 0.3,
     audioName: 'church',
     baseVolume: 0.9,
     pan: 0.2,
   },
   {
     name: 'horse',
-    relX: 0.80,
-    relY: 0.50,
-    relWidth: 0.20,
-    relHeight: 0.30,
+    relX: 0.8,
+    relY: 0.5,
+    relWidth: 0.2,
+    relHeight: 0.3,
     audioName: 'horse',
     baseVolume: 0.5,
     pan: 0.5,
@@ -323,8 +306,8 @@ const zoneTemplates = [
     name: 'boy_cry',
     relX: 0.7,
     relY: 0.8,
-    relWidth: 0.10,
-    relHeight: 0.10,
+    relWidth: 0.1,
+    relHeight: 0.1,
     audioName: 'boy_cry',
     baseVolume: 0.7,
     pan: 0.3,
@@ -333,25 +316,25 @@ const zoneTemplates = [
     name: 'chiken',
     relX: 0.53,
     relY: 0.63,
-    relWidth: 0.20,
+    relWidth: 0.2,
     relHeight: 0.15,
     audioName: 'chiken',
     baseVolume: 0.3,
     pan: 0.1,
   },
-];
+]
 
 function getAudioObjectByName(name) {
-  if (name === 'wind') return wind;
-  if (name === 'leaves') return leaves;
-  if (name === 'church') return church;
-  if (name === 'horse') return horse;
-  if (name === 'boy_cry') return boy_cry;
-  if (name === 'chiken') return chiken;
-  return null;
+  if (name === 'wind') return wind
+  if (name === 'leaves') return leaves
+  if (name === 'church') return church
+  if (name === 'horse') return horse
+  if (name === 'boy_cry') return boyCry
+  if (name === 'chiken') return chicken
+  return null
 }
 
-let zones = [];
+let zones = []
 
 function buildZones() {
   zones = zoneTemplates.map((zone) => ({
@@ -361,214 +344,230 @@ function buildZones() {
     width: zone.relWidth * paintingWidth,
     height: zone.relHeight * paintingHeight,
     audio: getAudioObjectByName(zone.audioName),
-
-    // для фейда старта начинаем с нуля
     currentVolume: 0,
     targetVolume: zone.baseVolume ?? 0.25,
-
-    pan: zone.pan ?? 0,
     currentPan: zone.pan ?? 0,
     targetPan: zone.pan ?? 0,
-  }));
+  }))
 }
 
 //
 // 8. ОТЛАДОЧНАЯ ВИЗУАЛИЗАЦИЯ
 //
-const zoneDebug = new Graphics();
-app.stage.addChild(zoneDebug);
+const zoneDebug = new Graphics()
+app.stage.addChild(zoneDebug)
 
-let showZoneDebug = true;
+let showZoneDebug = true
 
 function drawZones() {
-  zoneDebug.clear();
+  zoneDebug.clear()
 
-  if (!showZoneDebug) return;
+  if (!showZoneDebug) return
 
   for (const zone of zones) {
-    zoneDebug.rect(zone.x, zone.y, zone.width, zone.height);
-    zoneDebug.stroke({ width: 2, color: 0xffffff, alpha: 0.45 });
-    zoneDebug.fill({ color: 0xffffff, alpha: 0.06 });
+    zoneDebug.rect(zone.x, zone.y, zone.width, zone.height)
+    zoneDebug.stroke({ width: 2, color: 0xffffff, alpha: 0.45 })
+    zoneDebug.fill({ color: 0xffffff, alpha: 0.06 })
   }
 }
 
 //
-// 9. СТАРТ АУДИО
+// 9. РИСОВАНИЕ ЛУПЫ
+//
+function drawLens() {
+  lens.clear()
+
+  if (!appStarted) return
+
+  lens.circle(mouseX, mouseY, lensRadius)
+  lens.stroke({ width: 4, color: 0xffffff })
+}
+
+//
+// 10. СТАРТ АУДИО
 //
 async function startAudioOnce() {
-  if (audioStarted) return;
+  if (audioStarted) return
 
   try {
-    await initAudio();
-    audioStarted = true;
+    await initAudio()
+    audioStarted = true
 
-    buildZones();
+    buildZones()
 
     for (const zone of zones) {
-      if (!zone.audio) continue;
+      if (!zone.audio) continue
 
-      zone.audio.gainNode.gain.value = 0;
-      zone.audio.panner.pan.value = zone.pan ?? 0;
+      zone.audio.gainNode.gain.value = 0
+      zone.audio.panner.pan.value = zone.currentPan
     }
 
-    drawZones();
-    app.stage.setChildIndex(zoneDebug, 5);
+    drawZones()
+    app.stage.setChildIndex(zoneDebug, 5)
   } catch (error) {
-    console.error('Не удалось включить аудио:', error);
-    hint.text = 'Ошибка загрузки звука';
-    hint.visible = true;
+    console.error('Не удалось включить аудио:', error)
+    hint.text = 'Ошибка загрузки звука'
+    hint.visible = true
   }
 }
 
 //
-// 10. ЛОГИКА ГРОМКОСТИ И ПАНОРАМЫ
+// 11. ЛОГИКА ГРОМКОСТИ И ПАНОРАМЫ
 //
 function updateAudioTargets() {
-  if (!audioStarted) return;
+  if (!audioStarted) return
 
-  const fadeDistance = 180;
-  const quietVolume = 0.05;
+  const fadeDistance = 180
+  const quietVolume = 0.05
 
   if (!isZoomActive) {
     for (const zone of zones) {
-      zone.targetVolume = zone.baseVolume ?? 0.25;
-      zone.targetPan = zone.pan ?? 0;
+      zone.targetVolume = zone.baseVolume ?? 0.25
+      zone.targetPan = zone.pan ?? 0
     }
-    return;
+    return
   }
 
   for (const zone of zones) {
-    const distance = distanceToRect(mouseX, mouseY, zone);
+    const distance = distanceToRect(mouseX, mouseY, zone)
 
-    let focusAmount = 1 - distance / fadeDistance;
-    focusAmount = clamp(focusAmount, 0, 1);
+    let focusAmount = 1 - distance / fadeDistance
+    focusAmount = clamp(focusAmount, 0, 1)
 
-    zone.targetVolume = quietVolume + (1.0 - quietVolume) * focusAmount;
+    zone.targetVolume = quietVolume + (1.0 - quietVolume) * focusAmount
 
-    const originalPan = zone.pan ?? 0;
-    zone.targetPan = originalPan * (1 - focusAmount);
+    const originalPan = zone.pan ?? 0
+    zone.targetPan = originalPan * (1 - focusAmount)
   }
 }
 
 function applyAudioState() {
-  if (!audioStarted) return;
+  if (!audioStarted) return
 
   for (const zone of zones) {
-    // плавный вход/выход громкости
-    zone.currentVolume += (zone.targetVolume - zone.currentVolume) * 0.03;
-
-    // панорама чуть быстрее
-    zone.currentPan += (zone.targetPan - zone.currentPan) * 0.08;
+    zone.currentVolume += (zone.targetVolume - zone.currentVolume) * 0.03
+    zone.currentPan += (zone.targetPan - zone.currentPan) * 0.08
 
     if (zone.audio) {
-      zone.audio.gainNode.gain.value = zone.currentVolume;
-      zone.audio.panner.pan.value = zone.currentPan;
+      zone.audio.gainNode.gain.value = zone.currentVolume
+      zone.audio.panner.pan.value = zone.currentPan
     }
   }
 }
 
 //
-// 11. СОБЫТИЯ МЫШИ
+// 12. ПОРЯДОК СЛОЁВ
 //
-app.stage.eventMode = 'static';
-app.stage.hitArea = app.screen;
+app.stage.setChildIndex(bg, 0)
+app.stage.setChildIndex(painting, 1)
+app.stage.setChildIndex(frameSprite, 2)
+app.stage.setChildIndex(zoom, 3)
+app.stage.setChildIndex(mask, 4)
+app.stage.setChildIndex(lens, 5)
+app.stage.setChildIndex(zoneDebug, 6)
+app.stage.setChildIndex(hint, 7)
+
+//
+// 13. СОБЫТИЯ МЫШИ
+//
+app.stage.eventMode = 'static'
+app.stage.hitArea = app.screen
 
 app.stage.on('pointermove', (event) => {
-  if (!appStarted) return;
+  if (!appStarted) return
 
-  mouseX = event.global.x;
-  mouseY = event.global.y;
+  mouseX = event.global.x
+  mouseY = event.global.y
 
-  drawLens();
-  updateAudioTargets();
-});
+  drawLens()
+  updateAudioTargets()
+})
 
 app.stage.on('pointerdown', (event) => {
-  if (!appStarted) return;
+  if (!appStarted) return
 
   if (event.button === 0) {
-    isZoomActive = true;
-    targetZoomMultiplier = maxZoomMultiplier;
-    updateAudioTargets();
+    isZoomActive = true
+    targetZoomMultiplier = maxZoomMultiplier
+    updateAudioTargets()
   }
-});
+})
 
 app.stage.on('pointerup', (event) => {
-  if (!appStarted) return;
+  if (!appStarted) return
 
   if (event.button === 0) {
-    isZoomActive = false;
-    targetZoomMultiplier = 1.0;
-    updateAudioTargets();
+    isZoomActive = false
+    targetZoomMultiplier = 1.0
+    updateAudioTargets()
   }
-});
+})
 
 app.stage.on('pointerupoutside', () => {
-  if (!appStarted) return;
+  if (!appStarted) return
 
-  isZoomActive = false;
-  targetZoomMultiplier = 1.0;
-  updateAudioTargets();
-});
+  isZoomActive = false
+  targetZoomMultiplier = 1.0
+  updateAudioTargets()
+})
 
 //
-// 11.1 ЗАПУСК ПО ПРОБЕЛУ
+// 14. ЗАПУСК ПО ПРОБЕЛУ
 //
 window.addEventListener('keydown', async (event) => {
-  if (event.code !== 'Space') return;
+  if (event.code !== 'Space') return
 
-  event.preventDefault();
+  event.preventDefault()
 
-  if (appStarted) return;
+  if (appStarted) return
 
-  appStarted = true;
+  appStarted = true
 
-  await startAudioOnce();
+  await startAudioOnce()
 
-  hintFading = true;
-  drawLens();
-  updateAudioTargets();
-});
+  hintFading = true
+  drawLens()
+  updateAudioTargets()
+})
 
 //
-// 12. АНИМАЦИЯ
+// 15. АНИМАЦИЯ
 //
 app.ticker.add(() => {
-  // плавное исчезновение подсказки
   if (hintFading && hint.alpha > 0) {
-    hint.alpha -= 0.02;
+    hint.alpha -= 0.02
 
     if (hint.alpha <= 0) {
-      hint.alpha = 0;
-      hint.visible = false;
-      hintFading = false;
+      hint.alpha = 0
+      hint.visible = false
+      hintFading = false
     }
   }
 
-  if (!appStarted) return;
+  if (!appStarted) return
 
-  currentZoomMultiplier += (targetZoomMultiplier - currentZoomMultiplier) * zoomSpeed;
+  currentZoomMultiplier += (targetZoomMultiplier - currentZoomMultiplier) * zoomSpeed
 
-  const isNearlyBase = Math.abs(currentZoomMultiplier - 1.0) < 0.01;
+  const isNearlyBase = Math.abs(currentZoomMultiplier - 1.0) < 0.01
 
   if (isNearlyBase && !isZoomActive) {
-    zoom.visible = false;
-    mask.clear();
+    zoom.visible = false
+    mask.clear()
   } else {
-    zoom.visible = true;
+    zoom.visible = true
 
-    const currentScale = baseScale * currentZoomMultiplier;
-    zoom.scale.set(currentScale);
+    const currentScale = baseScale * currentZoomMultiplier
+    zoom.scale.set(currentScale)
 
-    mask.clear();
-    mask.circle(mouseX, mouseY, lensRadius);
-    mask.fill(0xffffff);
+    mask.clear()
+    mask.circle(mouseX, mouseY, lensRadius)
+    mask.fill(0xffffff)
 
-    zoom.x = painting.x - (mouseX - painting.x) * (currentZoomMultiplier - 1);
-    zoom.y = painting.y - (mouseY - painting.y) * (currentZoomMultiplier - 1);
+    zoom.x = painting.x - (mouseX - painting.x) * (currentZoomMultiplier - 1)
+    zoom.y = painting.y - (mouseY - painting.y) * (currentZoomMultiplier - 1)
   }
 
-  drawLens();
-  updateAudioTargets();
-  applyAudioState();
-});
+  drawLens()
+  updateAudioTargets()
+  applyAudioState()
+})
